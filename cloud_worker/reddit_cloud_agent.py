@@ -184,22 +184,22 @@ class FastRedditSniper:
                         {
                             "tool_slug": "REDDIT_SEARCH_ACROSS_SUBREDDITS",
                             "arguments": {
-                                "search_query": "subreddit:slavelabour TASK",
+                                "search_query": "subreddit:DoneDirtCheap [TASK] OR TASK",
                                 "sort": "new",
-                                "limit": 4
+                                "limit": 5
                             }
                         },
                         {
                             "tool_slug": "REDDIT_SEARCH_ACROSS_SUBREDDITS",
                             "arguments": {
-                                "search_query": "subreddit:DoneDirtCheap [TASK]",
+                                "search_query": "subreddit:Jobs4Bitcoins [Hiring] OR [TASK]",
                                 "sort": "new",
-                                "limit": 4
+                                "limit": 5
                             }
                         }
                     ],
                     "sync_response_to_workbench": False,
-                    "thought": "Ultra-low-latency task stream"
+                    "thought": "Ultra-low-latency low-karma task stream"
                 }
             }
         )
