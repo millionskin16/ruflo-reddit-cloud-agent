@@ -1,35 +1,8 @@
-name: RuFlo 24/7 Autonomous Reddit Cloud Hunter
-
+name: Disabled Old Workflow
 on:
-  schedule:
-    # Runs automatically every 5 minutes in GitHub's cloud
-    - cron: '*/5 * * * *'
-  workflow_dispatch: # Allows manual trigger from GitHub web interface
-
+  workflow_dispatch:
 jobs:
-  hunt_and_solve:
+  disabled:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install requests
-
-      - name: Run Autonomous Task Hunter Cycle
-        env:
-          COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY || 'ck_0x2U7RhenHy-JmOfzVs_' }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || 'AQ.Ab8RN6Ic-ecAcgTG5VFcauVJ1LhlSUhpOeNL6gj7LewprQJu0w' }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || '8839072213:AAFBQmuMD8L3bfjyjqG-IUQ7vQqbNb_GMUU' }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || '7342784004' }}
-        run: |
-          python cloud_worker/reddit_cloud_agent.py --run-once
+      - run: echo "This workflow was migrated to zerocap-hermes-cloud and is disabled."
