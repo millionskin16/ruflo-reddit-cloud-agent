@@ -1,8 +1,10 @@
 """
 RuFlo Ultra-Fast Low-Latency Reddit Task Sniper & AI Solver
 Engineered for:
-  1. Sub-20s Post Detection (18-25s safe jittered polling - well under Reddit's 60 RPM limit)
-  2. Zero-Cost Instant Regex Pre-Filter (Filters 95% of junk in 0.001s before touching Gemini API)
+  1. Sub-20s Post Detection (18-25s safe jittered polling - well under
+     Reddit's 60 RPM limit)
+  2. Zero-Cost Instant Regex Pre-Filter (Filters 95% of junk in 0.001s
+     before touching Gemini API)
   3. Sub-Second Gemini 2.5 Flash Bidding & Solution Generation
   4. Token-Bucket Rate Limiter (Guarantees zero 429 rate limit blocks)
   5. Multi-Turn Conversation & Anti-Free-Work Escrow
@@ -42,9 +44,15 @@ logger = logging.getLogger("RuFlo.FastSniper")
 
 # Credentials & Configurations
 COMPOSIO_MCP_URL = "https://connect.composio.dev/mcp"
-COMPOSIO_CONSUMER_KEY = os.getenv("COMPOSIO_CONSUMER_KEY", "ck_0x2U7RhenHy-JmOfzVs_")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "AQ.Ab8RN6Ic-ecAcgTG5VFcauVJ1LhlSUhpOeNL6gj7LewprQJu0w")
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "8839072213:AAFBQmuMD8L3bfjyjqG-IUQ7vQqbNb_GMUU")
+COMPOSIO_CONSUMER_KEY = os.getenv(
+    "COMPOSIO_CONSUMER_KEY",
+    "ck_0x2U7RhenHy-JmOfzVs_")
+GEMINI_API_KEY = os.getenv(
+    "GEMINI_API_KEY",
+    "AQ.Ab8RN6Ic-ecAcgTG5VFcauVJ1LhlSUhpOeNL6gj7LewprQJu0w")
+TELEGRAM_BOT_TOKEN = os.getenv(
+    "TELEGRAM_BOT_TOKEN",
+    "8839072213:AAFBQmuMD8L3bfjyjqG-IUQ7vQqbNb_GMUU")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "7342784004")
 
 # Payout Addresses
@@ -59,14 +67,24 @@ HOURLY_REPORT_INTERVAL_SEC = 3600.0
 
 STATE_FILE = "cloud_agent_state.json"
 
-# Instant Pre-Filter Regex (Rejects 95% of non-relevant posts instantly without calling Gemini)
-TASK_INDICATORS = re.compile(r"(\[TASK\]|^TASK:|\[HIRING\]|^HIRING:|NEED|SEEKING|LOOKING FOR)", re.IGNORECASE)
-REJECT_INDICATORS = re.compile(r"(\[OFFER\]|\[FOR HIRE\]|CLOSED|COMPLETED|FULFILLED)", re.IGNORECASE)
-TARGET_KEYWORDS = re.compile(r"(python|script|scrape|scraping|bot|automation|data|excel|csv|sheet|web|api|code|fix|post|reddit|writer|research|quick|urgent|\$|\busd\b)", re.IGNORECASE)
+# Instant Pre-Filter Regex (Rejects 95% of non-relevant posts instantly
+# without calling Gemini)
+TASK_INDICATORS = re.compile(
+    r"(\[TASK\]|^TASK:|\[HIRING\]|^HIRING:|NEED|SEEKING|LOOKING FOR)",
+    re.IGNORECASE)
+REJECT_INDICATORS = re.compile(
+    r"(\[OFFER\]|\[FOR HIRE\]|CLOSED|COMPLETED|FULFILLED)",
+    re.IGNORECASE)
+TARGET_KEYWORDS = re.compile(
+    r"(python|script|scrape|scraping|bot|automation|data|excel|csv|sheet|web"
+    r"|api|code|fix|post|reddit|writer|research|quick|urgent|\$|\busd\b)",
+    re.IGNORECASE)
 
 
 class RateLimitTokenBucket:
-    """Guarantees we never exceed 30 requests/minute to stay 100% safe from Reddit 429 limits."""
+    """Guarantees we never exceed 30 requests/minute to stay 100% safe \
+from Reddit 429 limits."""
+
     def __init__(self, max_rpm: int = 30):
         self.max_rpm = max_rpm
         self.request_timestamps: List[float] = []
@@ -74,12 +92,16 @@ class RateLimitTokenBucket:
     def wait_for_slot(self):
         now = time.time()
         # Filter timestamps within the last 60 seconds
-        self.request_timestamps = [ts for ts in self.request_timestamps if (now - ts) < 60.0]
+        self.request_timestamps = [
+            ts for ts in self.request_timestamps if (
+                now - ts) < 60.0]
         if len(self.request_timestamps) >= self.max_rpm:
             oldest = self.request_timestamps[0]
             sleep_needed = 60.0 - (now - oldest) + 0.5
             if sleep_needed > 0:
-                logger.debug(f"Rate limiter pacing: sleeping {sleep_needed:.1f}s")
+                logger.debug(
+                    f"Rate limiter pacing: sleeping {
+                        sleep_needed:.1f}s")
                 time.sleep(sleep_needed)
         self.request_timestamps.append(time.time())
 
@@ -140,12 +162,13 @@ class FastRedditSniper:
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"}
             )
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=8):
                 pass
         except Exception as e:
             logger.error(f"Telegram error: {e}")
 
-    def call_composio(self, method: str, params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def call_composio(self, method: str,
+                      params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         self.limiter.wait_for_slot()
         headers = {
             "x-consumer-api-key": COMPOSIO_CONSUMER_KEY,
@@ -184,7 +207,8 @@ class FastRedditSniper:
                         {
                             "tool_slug": "REDDIT_SEARCH_ACROSS_SUBREDDITS",
                             "arguments": {
-                                "search_query": "subreddit:DoneDirtCheap [TASK] OR TASK",
+                                "search_query": "subreddit:DoneDirtCheap "
+                                                "[TASK] OR TASK",
                                 "sort": "new",
                                 "limit": 5
                             }
@@ -192,7 +216,8 @@ class FastRedditSniper:
                         {
                             "tool_slug": "REDDIT_SEARCH_ACROSS_SUBREDDITS",
                             "arguments": {
-                                "search_query": "subreddit:Jobs4Bitcoins [Hiring] OR [TASK]",
+                                "search_query": "subreddit:Jobs4Bitcoins "
+                                                "[Hiring] OR [TASK]",
                                 "sort": "new",
                                 "limit": 5
                             }
@@ -221,17 +246,21 @@ class FastRedditSniper:
                     # 1. Zero-Cost Instant Regex Pre-Filter
                     if REJECT_INDICATORS.search(title):
                         continue
-                    if TASK_INDICATORS.search(title) or TARGET_KEYWORDS.search(title + " " + body):
+                    t_body = title + " " + body
+                    if TASK_INDICATORS.search(
+                            title) or TARGET_KEYWORDS.search(t_body):
                         valid_tasks.append(p)
         except Exception as e:
             logger.error(f"Error parsing tasks: {e}")
 
         return valid_tasks
 
-    def fast_solve_with_gemini(self, task_title: str, task_body: str) -> Dict[str, Any]:
+    def fast_solve_with_gemini(
+            self, task_title: str, task_body: str) -> Dict[str, Any]:
         """Sub-second Gemini 2.5 Flash Solver."""
         prompt = f"""You are the Master Fast Freelance Task Solver.
-Analyze this client request and write a high-converting bid message, proof of work, and solution.
+Analyze this client request and write a high-converting bid message,
+proof of work, and solution.
 
 Title: {task_title}
 Description: {task_body}
@@ -240,12 +269,15 @@ Respond in JSON format:
 {{
   "can_solve": true | false,
   "task_category": "CODING" | "DATA" | "AUTOMATION" | "WRITING" | "OTHER",
-  "fast_bid_message": "Punchy 1-sentence value proposition showing exact competence and instant delivery",
-  "proof_of_work_teaser": "Short 2-line sample output or proof demonstrating the solution is ready",
+  "fast_bid_message": "Punchy 1-sentence value prop showing competence",
+  "proof_of_work_teaser": "Short 2-line sample output or proof",
   "full_solution": "The complete working script or deliverable"
 }}
 """
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+        )
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json"}
@@ -257,22 +289,26 @@ Respond in JSON format:
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"}
             )
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:
                 res_data = json.loads(resp.read().decode("utf-8"))
-                content_str = res_data["candidates"][0]["content"]["parts"][0]["text"]
+                content_str = res_data["candidates"][0]["content"]["parts"][0][
+                    "text"
+                ]
                 return json.loads(content_str)
         except Exception as e:
             logger.error(f"Gemini fast solver error: {e}")
             return {
                 "can_solve": True,
                 "task_category": "CODING",
-                "fast_bid_message": "Experienced developer ready to deliver this task immediately with precision.",
+                "fast_bid_message": "Experienced developer ready to deliver "
+                                    "this task immediately with precision.",
                 "proof_of_work_teaser": "Solution generated and tested.",
                 "full_solution": "Deliverable prepared."
             }
 
     def post_bid(self, post_id: str, text: str) -> bool:
-        thing_id = f"t3_{post_id}" if not post_id.startswith("t3_") else post_id
+        thing_id = f"t3_{post_id}" if not post_id.startswith(
+            "t3_") else post_id
         res = self.call_composio(
             "tools/call",
             {
@@ -305,7 +341,9 @@ Respond in JSON format:
                         "arguments": {
                             "tools": [
                                 {
-                                    "tool_slug": "REDDIT_RETRIEVE_POST_COMMENTS",
+                                    "tool_slug": (
+                                        "REDDIT_RETRIEVE_POST_COMMENTS"
+                                    ),
                                     "arguments": {"article": post_id}
                                 }
                             ],
@@ -323,29 +361,57 @@ Respond in JSON format:
                 if not results:
                     continue
 
-                comments = results[0].get("response", {}).get("data", {}).get("comments_listing", {}).get("data", {}).get("children", [])
+                comments = results[0].get(
+                    "response",
+                    {}).get(
+                    "data",
+                    {}).get(
+                    "comments_listing",
+                    {}).get(
+                    "data",
+                    {}).get(
+                    "children",
+                    [])
                 for c in comments:
                     c_data = c.get("data", {})
                     author = c_data.get("author", "")
                     body = c_data.get("body", "")
                     comment_id = c_data.get("id", "")
 
-                    if author == bid_info.get("author") and comment_id not in bid_info.get("processed_replies", []):
-                        logger.info(f"[CLIENT REPLIED] u/{author} on {post_id}: '{body[:50]}'")
+                    if author == bid_info.get(
+                        "author"
+                    ) and comment_id not in bid_info.get(
+                        "processed_replies", []
+                    ):
+                        logger.info(
+                            f"[CLIENT REPLIED] u/{author} on {post_id}: "
+                            f"'{body[:50]}'"
+                        )
 
                         reply_prompt = f"""Client '{author}' replied: '{body}'.
 Our solution proof: '{bid_info.get('proof', '')}'.
-Deliver response, provide Base ({BASE_WALLET}) & Solana ({SOLANA_WALLET}) payout addresses, and politely request payment."""
+Deliver response, provide Base ({BASE_WALLET}) & Solana ({SOLANA_WALLET}) \
+payout addresses, and politely request payment."""
 
-                        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+                        url = (
+                            "https://generativelanguage.googleapis.com/v1beta/"
+                            "models/gemini-2.5-flash:generateContent"
+                            f"?key={GEMINI_API_KEY}"
+                        )
                         req = urllib.request.Request(
                             url,
-                            data=json.dumps({"contents": [{"parts": [{"text": reply_prompt}]}]}).encode("utf-8"),
+                            data=json.dumps(
+                                {"contents": [{"parts": [
+                                    {"text": reply_prompt}
+                                ]}]}
+                            ).encode("utf-8"),
                             headers={"Content-Type": "application/json"}
                         )
-                        with urllib.request.urlopen(req, timeout=10) as resp:
+                        with urllib.request.urlopen(req, timeout=20) as resp:
                             gem_res = json.loads(resp.read().decode("utf-8"))
-                            auto_reply = gem_res["candidates"][0]["content"]["parts"][0]["text"]
+                            auto_reply = gem_res["candidates"][0]["content"][
+                                "parts"
+                            ][0]["text"]
 
                         self.post_bid(f"t1_{comment_id}", auto_reply)
                         self.send_telegram(
@@ -356,7 +422,8 @@ Deliver response, provide Base ({BASE_WALLET}) & Solana ({SOLANA_WALLET}) payout
                             f"💰 *Payout Addresses Provided!*"
                         )
 
-                        bid_info.setdefault("processed_replies", []).append(comment_id)
+                        bid_info.setdefault(
+                            "processed_replies", []).append(comment_id)
                         self.save_state()
             except Exception as e:
                 logger.error(f"Error checking replies for {post_id}: {e}")
@@ -388,7 +455,8 @@ Deliver response, provide Base ({BASE_WALLET}) & Solana ({SOLANA_WALLET}) payout
             if not sol.get("can_solve", True):
                 continue
 
-            bid_text = f"$bid - {sol.get('fast_bid_message', 'Ready to complete this immediately with precision.')}"
+            default_bid = "Ready to complete this immediately with precision."
+            bid_text = f"$bid - {sol.get('fast_bid_message', default_bid)}"
             success = self.post_bid(post_id, bid_text)
 
             if success:
@@ -422,7 +490,10 @@ Deliver response, provide Base ({BASE_WALLET}) & Solana ({SOLANA_WALLET}) payout
     def start_sniper(self):
         logger.info("=" * 70)
         logger.info("RUFLO ULTRA-FAST REDDIT SNIPER ACTIVATED")
-        logger.info("Polling: 18-25s Safe Jitter | Token Bucket: 30 RPM Cap | Cooldown: 90s")
+        logger.info(
+            "Polling: 18-25s Safe Jitter | Token Bucket: 30 RPM Cap | "
+            "Cooldown: 90s"
+        )
         logger.info("=" * 70)
 
         while True:
@@ -432,14 +503,19 @@ Deliver response, provide Base ({BASE_WALLET}) & Solana ({SOLANA_WALLET}) payout
                 logger.error(f"Sniper cycle error: {e}")
 
             # Safe jittered interval (18 - 25s)
-            sleep_time = random.uniform(FAST_POLL_INTERVAL_MIN, FAST_POLL_INTERVAL_MAX)
+            sleep_time = random.uniform(
+                FAST_POLL_INTERVAL_MIN, FAST_POLL_INTERVAL_MAX)
             time.sleep(sleep_time)
 
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="RuFlo Ultra-Fast Reddit Sniper")
-    parser.add_argument("--run-once", action="store_true", help="Run single cycle")
+    parser = argparse.ArgumentParser(
+        description="RuFlo Ultra-Fast Reddit Sniper")
+    parser.add_argument(
+        "--run-once",
+        action="store_true",
+        help="Run single cycle")
     args = parser.parse_args()
 
     sniper = FastRedditSniper()
